@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>图书管理后台</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <style>
+      :root {
+        --ink: #214239;
+        --muted: #6b8c82;
+        --line: #d4e9e2;
+        --card: #fff;
+        --brand: #61c3ab;
+        --brand-2: #8bcfbe;
+        --danger: #b42318;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font-family: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background:
+          radial-gradient(circle at 0 0, #e9fff4 0, transparent 28%),
+          radial-gradient(circle at 100% 0, #edf9f4 0, transparent 32%),
+          linear-gradient(180deg, #fbfffd 0, #f2faf6 100%);
+      }
+      .container { width: min(1160px, 94vw); margin: 22px auto 36px; }
+
+      .hero {
+        border-radius: 20px;
+        padding: 20px;
+        color: #25463d;
+        background:
+          linear-gradient(130deg, rgba(232, 249, 241, 0.95), rgba(216, 244, 233, 0.95)),
+          url('/assets/stat-subscribers.svg') center/cover no-repeat;
+        box-shadow: 0 18px 30px rgba(122, 171, 153, 0.22);
+      }
+      .hero-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .hero h1 { margin: 0; font-size: 30px; }
+      .hero p { margin: 8px 0 0; color: #5a8176; }
+      .hero-links { display: flex; gap: 8px; flex-wrap: wrap; }
+      .hero-links a {
+        text-decoration: none;
+        color: #3e7264;
+        border: 1px solid #cde7de;
+        border-radius: 999px;
+        padding: 8px 12px;
+        background: #f8fffc;
+        font-size: 13px;
+      }
+
+      .panel {
+        margin-top: 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px;
+      }
+      .panel h2 { margin: 0 0 12px; }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .field label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .field input {
+        width: 100%;
+        height: 40px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0 10px;
+      }
+      .error { min-height: 16px; margin-top: 4px; color: var(--danger); font-size: 12px; }
+
+      .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn {
+        border: none;
+        border-radius: 10px;
+        height: 40px;
+        padding: 0 14px;
+        cursor: pointer;
+      }
+      .btn-primary { background: linear-gradient(120deg, #66c6af, #8bd0be); color: #fff; }
+      .btn-light { background: #eaf8f3; color: #3b6f62; }
+
+      .table-wrap { overflow: auto; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td {
+        border-bottom: 1px solid #e5edf8;
+        text-align: left;
+        padding: 10px 8px;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      th { color: var(--muted); font-weight: 700; }
+      .status {
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 12px;
+      }
+      .status.ok { background: #e7f6ef; color: #0f6a42; }
+      .status.borrowed { background: #fff1eb; color: #b42318; }
+
+      .op { display: flex; gap: 6px; }
+      .op button {
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .op .edit { background: #ebf8f3; color: #3b7568; }
+      .op .copy { background: #eefaf6; color: #3f7a6b; }
+      .op .del { background: #fee4e2; color: #9b1c12; }
+
+      .empty {
+        text-align: center;
+        padding: 30px 10px;
+        color: var(--muted);
+      }
+
+      @media (max-width: 920px) {
+        .hero-top { flex-direction: column; }
+        .grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="container">
+      <section class="hero">
+        <div class="hero-top">
+          <div>
+            <h1>图书管理后台</h1>
+            <p>统一维护馆藏，支持新增、编辑、删除与复制录入。</p>
+          </div>
+          <div class="hero-links">
+            <a href="/">返回首页</a>
+            <a href="/borrow">借阅前台</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>{{ editingId ? '编辑图书' : '新增图书' }}</h2>
+        <div class="grid">
+          <div class="field">
+            <label for="title">书名 *</label>
+            <input id="title" v-model.trim="form.title" maxlength="120" />
+            <div class="error">{{ errors.title || '' }}</div>
+          </div>
+          <div class="field">
+            <label for="author">作者 *</label>
+            <input id="author" v-model.trim="form.author" maxlength="80" />
+            <div class="error">{{ errors.author || '' }}</div>
+          </div>
+          <div class="field">
+            <label for="category">类型标签</label>
+            <input id="category" v-model.trim="form.category" maxlength="30" placeholder="如：Python / 数据库" />
+            <div class="error">{{ errors.category || '' }}</div>
+          </div>
+          <div class="field">
+            <label for="published_year">出版年份</label>
+            <input id="published_year" v-model.trim="form.published_year" placeholder="例如 2024" />
+            <div class="error">{{ errors.published_year || '' }}</div>
+          </div>
+          <div class="field">
+            <label for="isbn">ISBN</label>
+            <input id="isbn" v-model.trim="form.isbn" placeholder="10 或 13 位" />
+            <div class="error">{{ errors.isbn || '' }}</div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" @click="submitForm">{{ editingId ? '保存修改' : '新增图书' }}</button>
+          <button class="btn btn-light" v-if="editingId" @click="resetForm">取消编辑</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>图书列表</h2>
+        <div class="empty" v-if="books.length === 0">暂无图书，请先新增。</div>
+        <div class="table-wrap" v-else>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>书名</th>
+                <th>作者</th>
+                <th>类型</th>
+                <th>出版年份</th>
+                <th>ISBN</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="book in books" :key="book.id">
+                <td>{{ book.id }}</td>
+                <td>{{ book.title }}</td>
+                <td>{{ book.author }}</td>
+                <td>{{ book.category || '-' }}</td>
+                <td>{{ book.published_year || '-' }}</td>
+                <td>{{ book.isbn || '-' }}</td>
+                <td>
+                  <span class="status" :class="book.is_borrowed ? 'borrowed' : 'ok'">{{ book.is_borrowed ? '已借阅' : '可借阅' }}</span>
+                </td>
+                <td>
+                  <div class="op">
+                    <button class="edit" @click="startEdit(book)">编辑</button>
+                    <button class="copy" @click="duplicateBook(book.id)">复制</button>
+                    <button class="del" @click="deleteBook(book.id)">删除</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const { createApp } = Vue;
+
+      createApp({
+        data() {
+          return {
+            books: [],
+            editingId: null,
+            form: { title: "", author: "", published_year: "", isbn: "", category: "" },
+            errors: {},
+          };
+        },
+        mounted() {
+          this.fetchBooks();
+        },
+        methods: {
+          validateForm() {
+            const errors = {};
+            if (!this.form.title) errors.title = "书名不能为空";
+            if (!this.form.author) errors.author = "作者不能为空";
+            if (this.form.published_year) {
+              const year = Number(this.form.published_year);
+              if (!Number.isInteger(year)) errors.published_year = "出版年份必须是整数";
+              else if (year < 0 || year > 2100) errors.published_year = "出版年份必须在 0 - 2100 之间";
+            }
+            if (this.form.isbn) {
+              const normalized = this.form.isbn.replaceAll("-", "");
+              if (normalized.length !== 10 && normalized.length !== 13) errors.isbn = "ISBN 必须是 10 或 13 位";
+            }
+            this.errors = errors;
+            return Object.keys(errors).length === 0;
+          },
+          async fetchBooks() {
+            const res = await fetch("/api/books");
+            this.books = await res.json();
+          },
+          async submitForm() {
+            if (!this.validateForm()) return;
+            const payload = {
+              title: this.form.title,
+              author: this.form.author,
+              published_year: this.form.published_year || null,
+              isbn: this.form.isbn || null,
+              category: this.form.category || null,
+            };
+            const isEditing = !!this.editingId;
+            const url = isEditing ? `/api/books/${this.editingId}` : "/api/books";
+            const method = isEditing ? "PUT" : "POST";
+            const res = await fetch(url, {
+              method,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+              const data = await res.json();
+              this.errors = data.errors || { title: data.error || "请求失败" };
+              return;
+            }
+            this.resetForm();
+            await this.fetchBooks();
+          },
+          startEdit(book) {
+            this.editingId = book.id;
+            this.form = {
+              title: book.title,
+              author: book.author,
+              published_year: book.published_year?.toString() || "",
+              isbn: book.isbn || "",
+              category: book.category || "",
+            };
+            this.errors = {};
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          },
+          async deleteBook(bookId) {
+            if (!confirm("确认删除这本图书吗？")) return;
+            const res = await fetch(`/api/books/${bookId}`, { method: "DELETE" });
+            if (res.ok) {
+              if (this.editingId === bookId) this.resetForm();
+              await this.fetchBooks();
+            }
+          },
+          async duplicateBook(bookId) {
+            const res = await fetch(`/api/books/${bookId}/duplicate`, { method: "POST" });
+            if (res.ok) await this.fetchBooks();
+          },
+          resetForm() {
+            this.editingId = null;
+            this.form = { title: "", author: "", published_year: "", isbn: "", category: "" };
+            this.errors = {};
+          },
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>
